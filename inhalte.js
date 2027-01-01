@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 6;
+const VERSION = 7;
 
 // Mitgelieferte Inhalte (Quellen: QUELLEN.md). "staerke" gleicht unterschiedlich laute Aufnahmen an.
 // Einträge ohne "foto" erscheinen erst, wenn Eltern ein eigenes Foto hinzufügen.
@@ -11,7 +11,7 @@ const TIERE = [
   { id: 'pferd', name: 'Pferd', art: 'das', foto: 'media/pferd.jpg', laut: { datei: 'media/pferd.m4a', staerke: 1 } },
   { id: 'ente', name: 'Ente', art: 'die', foto: 'media/ente.jpg', laut: { datei: 'media/ente.m4a', staerke: 1 } },
   { id: 'huhn', name: 'Huhn', art: 'das', foto: 'media/huhn.jpg', laut: { datei: 'media/huhn.m4a', staerke: 1 } },
-  { id: 'frosch', name: 'Frosch', art: 'der', foto: 'media/frosch.jpg', laut: { datei: 'media/frosch.m4a', staerke: 1 } },
+  { id: 'frosch', name: 'Frosch', art: 'der', foto: 'media/frosch.jpg', laut: { datei: 'media/frosch.m4a', staerke: 0.55 } },
 ];
 const DINGE = [
   { id: 'loeffel', name: 'Löffel', art: 'der', einen: 'einen Löffel' },

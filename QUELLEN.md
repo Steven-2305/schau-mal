@@ -24,7 +24,7 @@ M4A-Dateien zugeschnitten, in der Lautstärke angepasst und umgewandelt (Schaf z
 | media/pferd.m4a | [Wiehern](https://commons.wikimedia.org/wiki/File:Wiehern.ogg) | Hü. | gemeinfrei |
 | media/ente.m4a | [Mudchute duck 2](https://commons.wikimedia.org/wiki/File:Mudchute_duck_2.ogg) | Secretlondon | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | media/huhn.m4a | [Chickens demanding food](https://commons.wikimedia.org/wiki/File:Chickens_demanding_food.ogg) | alys | gemeinfrei |
-| media/frosch.m4a | [Bad Waldliesborn - Brandscherenteich](https://commons.wikimedia.org/wiki/File:Bad_Waldliesborn_-_Brandscherenteich.oga) | Ath | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| media/frosch.m4a | [Marsh frog (Pelophylax ridibundus) call](https://commons.wikimedia.org/wiki/File:Marsh_frog_%28Pelophylax_ridibundus%29_call.ogg) | Llivermore | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | media/licht.m4a | [Clickick switch](https://commons.wikimedia.org/wiki/File:Clickick_switch.ogg) | stephan | gemeinfrei |
 | media/tuer-auf.m4a, media/tuer-zu.m4a | [Open and close closet door (Gravity Sound)](https://commons.wikimedia.org/wiki/File:Open_and_close_closet_door_%28Gravity_Sound%29.wav) | Gravity Sound | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | media/wasser.m4a | [ZapSibAudio-Water from the tap](https://commons.wikimedia.org/wiki/File:ZapSibAudio-Water_from_the_tap.ogg) | MaksimPinigin | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
