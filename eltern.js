@@ -66,6 +66,7 @@ function aufbereiten(daten) {
 async function aufnahmeStarten(schluessel) {
   if (rekorder || mikrofonWartet) return;
   stopp();
+  ausgabeSchliessen(); // Mikrofon und Wiedergabe nicht gleichzeitig
   hinweis = '';
   mikrofonWartet = true;
   let strom = null;

@@ -94,15 +94,16 @@ function inhalteVon(bereich) {
 }
 
 /* ---------- Ton ----------
-   Alles läuft über fertige Audio-Elemente, die direkt beim Antippen starten.
-   Das ist auf dem iPhone der zuverlässigste Weg, auch im Stummmodus. */
+   Die Töne laufen als Live-Strom über ein einziges Audio-Element. So sind sie auf dem
+   iPhone auch im Stummmodus zu hören, und es erscheint keine Musikanzeige. Dafür darf
+   nirgends navigator.mediaSession oder navigator.audioSession.type gesetzt werden. */
 let lauf = 0;            // steigt bei jedem Stopp; alte Abläufe erkennen daran ihr Ende
 let spielt = false;
 let aktuell = null;
 let satz = null;
 let tonFehler = '';      // steht klein im Elternbereich, hilft beim Testen
 
-// Lautstärke fest einrechnen: iPhones ignorieren die Lautstärke von Audio-Elementen.
+// Für Aufnahmen und für den Ersatzweg.
 function alsWav(werte, rate, staerke) {
   const v = new DataView(new ArrayBuffer(44 + werte.length * 2));
   const text = (ort, t) => [...t].forEach((z, i) => v.setUint8(ort + i, z.charCodeAt(0)));
@@ -126,27 +127,55 @@ function tonLaden(a) {
       roh = await antwort.arrayBuffer();
     }
     const daten = await entschluesseln(roh);
-    const wav = alsWav(daten.getChannelData(0), daten.sampleRate, a.staerke * einstellungen().lautstaerke);
-    const ton = new Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })));
-    ton.preload = 'auto';
-    a.ton = ton;
-    return ton;
+    const staerke = a.staerke * einstellungen().lautstaerke;
+    const klang = new AudioBuffer({ length: daten.length, numberOfChannels: 1, sampleRate: daten.sampleRate });
+    klang.copyToChannel(daten.getChannelData(0).map((w) => Math.max(-1, Math.min(1, w * staerke))), 0);
+    a.klang = klang;
+    return klang;
   })();
   a.laedt.catch(() => { a.laedt = null; }); // beim nächsten Tippen neu versuchen
   return a.laedt;
 }
-function tonVerwerfen(a) {
-  if (a.ton) { a.ton.pause(); URL.revokeObjectURL(a.ton.src); }
-  a.ton = a.laedt = null;
-}
+function tonVerwerfen(a) { a.klang = a.laedt = null; }
 const vorladen = (a) => { if (a) tonLaden(a).catch(() => {}); };
+
+let ausgabe = null;      // Tonwerk, Live-Strom und Audio-Element
+let pause = 0;
+let fehlstarts = 0;
+// Muss direkt beim Antippen laufen, sonst erlaubt das iPhone keinen Ton.
+function ausgabeWecken() {
+  clearTimeout(pause);
+  if (!ausgabe) {
+    const werk = new AudioContext();
+    const strom = werk.createMediaStreamDestination();
+    const element = new Audio();
+    element.srcObject = strom.stream;
+    ausgabe = { werk, strom, element };
+  }
+  return Promise.all([ausgabe.werk.resume(), ausgabe.element.play()]);
+}
+function ausgabeRuhen() { // kurz warten, damit das Ende nicht abgeschnitten wird
+  clearTimeout(pause);
+  pause = setTimeout(() => { ausgabe?.element.pause(); ausgabe?.werk.suspend().catch(() => {}); }, 400);
+}
+function ausgabeSchliessen() { // das iPhone gibt den Ton danach ganz frei
+  clearTimeout(pause);
+  if (!ausgabe) return;
+  ausgabe.element.pause();
+  ausgabe.element.srcObject = null;
+  ausgabe.werk.close().catch(() => {});
+  ausgabe = null;
+}
 
 function stopp() {
   lauf++;
   spielt = false;
-  if (aktuell) { aktuell.pause(); aktuell = null; }
+  if (aktuell) { aktuell(); aktuell = null; }
+  if (ausgabe) ausgabeRuhen();
   if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopp(); ausgabeSchliessen(); } });
+window.addEventListener('pagehide', ausgabeSchliessen);
 
 // Weiteres Tippen stört einen laufenden Ton nicht.
 async function abspielen(tun) {
@@ -160,24 +189,39 @@ async function abspielen(tun) {
     if (meiner === lauf) { spielt = false; aktuell = null; }
   }
 }
+const nachZeit = (ms) => new Promise((_, fehler) => setTimeout(() => fehler(new Error('Ton startet nicht')), ms));
 const aufnahmeSpielen = (a) => abspielen(async (nochAktuell) => {
-  const ton = a.ton || await tonLaden(a);
-  if (!nochAktuell()) return;
-  aktuell = ton;
-  ton.currentTime = 0;
-  let steckt = false;
+  if (fehlstarts > 1) return ersatzSpielen(a, nochAktuell);
   try {
-    const ende = new Promise((fertig) => {
-      ton.onended = ton.onpause = ton.onerror = fertig;
-      setTimeout(() => { if (nochAktuell() && ton.currentTime === 0) { steckt = true; fertig(); } }, 1500);
-    });
-    await Promise.race([ton.play().then(() => ende), ende]);
-    if (steckt) throw new Error('Ton startet nicht');
+    const wach = ausgabeWecken();
+    wach.catch(() => {});
+    const klang = a.klang || await tonLaden(a);
+    await Promise.race([wach, nachZeit(1500)]);
+    if (!nochAktuell()) return;
+    const { werk, strom } = ausgabe;
+    const quelle = new AudioBufferSourceNode(werk, { buffer: klang });
+    quelle.connect(strom);
+    const ende = new Promise((fertig) => { quelle.onended = fertig; });
+    aktuell = () => quelle.stop();
+    const start = werk.currentTime;
+    quelle.start(start + 0.05);
+    await Promise.race([ende, nachZeit(1500).catch((f) => { if (nochAktuell() && werk.currentTime === start) throw f; return ende; })]);
+    fehlstarts = 0;
+    if (nochAktuell()) ausgabeRuhen();
   } catch (f) {
-    if (nochAktuell()) { tonVerwerfen(a); vorladen(a); } // nächstes Tippen: frischer Ton
+    if (nochAktuell()) { if (a.klang) fehlstarts++; ausgabeSchliessen(); } // nächstes Tippen: alles frisch
     throw f;
   }
 });
+// Ersatzweg, falls der Live-Strom zweimal nicht startet: lieber mit Musikanzeige als ganz ohne Ton.
+async function ersatzSpielen(a, nochAktuell) {
+  const klang = a.klang || await tonLaden(a);
+  if (!nochAktuell()) return;
+  const ton = new Audio(URL.createObjectURL(new Blob([alsWav(klang.getChannelData(0), klang.sampleRate, 1)], { type: 'audio/wav' })));
+  aktuell = () => ton.pause();
+  const ende = new Promise((fertig) => { ton.onended = ton.onpause = ton.onerror = fertig; });
+  try { await ton.play(); await ende; } finally { URL.revokeObjectURL(ton.src); }
+}
 // Ersatz, solange es keine eigene Aufnahme gibt. Im Stummmodus bleibt diese Stimme stumm.
 const textSprechen = (text) => abspielen(() => new Promise((fertig) => {
   if (!window.speechSynthesis) return fertig();
