@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Schau mal">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#f4efe6">
+<title>Schau mal</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="media/icon-180.png">
+<link rel="icon" href="media/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="start" class="ansicht">
+  <div id="kacheln"></div>
+  <p id="status" role="status"></p>
+</main>
+<main id="tiere" class="ansicht" hidden>
+  <button id="haus" class="knopf" aria-label="Zur Startseite"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 23 24 8l17 15M12 20v20h24V20"/></svg></button>
+  <button id="zurueck" class="knopf" aria-label="Vorheriges Tier"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 9 15 24l15 15"/></svg></button>
+  <button id="bild"><img id="foto" alt="" draggable="false"><span id="name"></span></button>
+  <button id="weiter" class="knopf" aria-label="Nächstes Tier"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m18 9 15 15-15 15"/></svg></button>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

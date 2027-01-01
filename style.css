@@ -1,0 +1,48 @@
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  position: fixed; inset: 0; overflow: hidden; background: #f4efe6; color: #4a4239;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  touch-action: none; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+}
+[hidden] { display: none !important; }
+button { appearance: none; border: 0; background: none; color: inherit; font: inherit; padding: 0; touch-action: none; }
+button:focus-visible { outline: 4px solid #7b8f7a; outline-offset: 3px; }
+img { display: block; pointer-events: none; -webkit-user-drag: none; }
+
+.ansicht {
+  position: absolute; inset: 0;
+  padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 14px)
+           calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px);
+}
+
+/* Startseite */
+#start { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+#kacheln { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+.kachel { width: min(76vw, 62vh); background: #fff; border-radius: 28px; overflow: hidden; }
+.kachel img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.kachel span { display: block; padding: 12px; font-size: 26px; }
+#status { font-size: 14px; color: #7a7065; min-height: 18px; }
+
+/* Ein Tier */
+#tiere {
+  display: grid; gap: 14px; grid-template-columns: 1fr 1fr; grid-template-rows: 64px minmax(0, 1fr) 112px;
+  grid-template-areas: "haus ." "bild bild" "zurueck weiter";
+}
+.knopf { background: #e6ded0; border-radius: 26px; display: grid; place-items: center; }
+.knopf svg { width: 48px; height: 48px; fill: none; stroke: #6b6155; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#haus { grid-area: haus; width: 76px; }
+#haus svg { width: 36px; height: 36px; }
+#zurueck { grid-area: zurueck; }
+#weiter { grid-area: weiter; }
+#bild { grid-area: bild; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 0; }
+#foto { max-width: 100%; max-height: calc(100% - 48px); border-radius: 28px; }
+#name { font-size: 30px; line-height: 36px; }
+
+@media (orientation: landscape) {
+  #tiere {
+    grid-template-columns: 112px minmax(0, 1fr) 112px; grid-template-rows: 64px minmax(0, 1fr);
+    grid-template-areas: "haus bild ." "zurueck bild weiter";
+  }
+}
