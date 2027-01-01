@@ -18,33 +18,95 @@ img { display: block; pointer-events: none; -webkit-user-drag: none; }
 }
 
 /* Startseite */
-#start { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
-#kacheln { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
-.kachel { width: min(76vw, 62vh); background: #fff; border-radius: 28px; overflow: hidden; }
+#start { display: flex; align-items: center; justify-content: center; }
+#kacheln {
+  --s: var(--hs); --z: var(--hz);
+  --breite: min((100vw - 40px) / var(--s) - 16px, (100vh - 210px) / var(--z) - 66px, 420px);
+  display: grid; gap: 16px; grid-template-columns: repeat(var(--s), calc(var(--breite)));
+  margin-bottom: 40px;
+}
+.kachel { background: #fff; border-radius: 26px; overflow: hidden; }
 .kachel img { width: 100%; aspect-ratio: 1; object-fit: cover; }
-.kachel span { display: block; padding: 12px; font-size: 26px; }
-#status { font-size: 14px; color: #7a7065; min-height: 18px; }
+.kachel span { display: flex; align-items: center; justify-content: center; height: 50px; font-size: 20px; }
 
-/* Ein Tier */
-#tiere {
+/* Ein großes Bild */
+#blatt {
   display: grid; gap: 14px; grid-template-columns: 1fr 1fr; grid-template-rows: 64px minmax(0, 1fr) 112px;
   grid-template-areas: "haus ." "bild bild" "zurueck weiter";
 }
 .knopf { background: #e6ded0; border-radius: 26px; display: grid; place-items: center; }
 .knopf svg { width: 48px; height: 48px; fill: none; stroke: #6b6155; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-#haus { grid-area: haus; width: 76px; }
-#haus svg { width: 36px; height: 36px; }
+.haus { grid-area: haus; width: 76px; }
+.haus svg { width: 36px; height: 36px; }
 #zurueck { grid-area: zurueck; }
 #weiter { grid-area: weiter; }
 #mitte { grid-area: bild; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 0; }
-#bild { flex: 0 1 auto; min-height: 0; max-width: 100%; display: flex; justify-content: center; }
+#bild { max-width: 100%; }
 #foto { max-width: 100%; max-height: calc(100vh - 380px); border-radius: 28px; }
-#name { flex: none; min-width: 180px; height: 60px; font-size: 30px; }
+#name { flex: none; min-width: 180px; height: 60px; font-size: 28px; }
+
+/* Wo ist ...? */
+#wo {
+  display: grid; gap: 14px; grid-template-columns: 76px minmax(0, 1fr); grid-template-rows: 64px minmax(0, 1fr) minmax(0, 1fr) 84px;
+  grid-template-areas: "haus text" "a a" "b b" "naechste naechste";
+}
+#fragetext { grid-area: text; font-size: 24px; }
+#wahl0 { grid-area: a; }
+#wahl1 { grid-area: b; }
+.wahl { min-width: 0; min-height: 0; transition: opacity .6s; }
+.wahl img { width: 100%; height: 100%; object-fit: cover; border-radius: 28px; }
+.wahl.blass { opacity: .2; }
+#naechste { grid-area: naechste; }
+
+/* Ruhiges Ende */
+#ende { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding-bottom: calc(env(safe-area-inset-bottom) + 64px); }
+#ende h1 { font-size: 30px; font-weight: 600; }
+#endbild { max-width: 70vw; max-height: 42vh; border-radius: 28px; }
+#idee { min-height: 60px; padding: 0 20px; font-size: 24px; }
 
 @media (orientation: landscape) {
-  #tiere {
+  #kacheln { --s: var(--qs); --z: var(--qz); --breite: min((100vw - 150px) / var(--s) - 16px, (100vh - 80px) / var(--z) - 66px, 420px); margin-bottom: 30px; }
+  .kachel span { font-size: 15px; }
+  #blatt {
     grid-template-columns: 112px minmax(0, 1fr) 112px; grid-template-rows: 64px minmax(0, 1fr);
     grid-template-areas: "haus bild ." "zurueck bild weiter";
   }
   #foto { max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 96px); }
+  #wo {
+    grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr) 96px; grid-template-rows: 64px minmax(0, 1fr);
+    grid-template-areas: "haus text text naechste" "a a b naechste";
+  }
 }
+
+/* Elternbereich */
+.elternknopf { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 6px); height: 40px; padding: 0 20px; border-radius: 20px; font-size: 14px; color: #7a7065; white-space: nowrap; }
+.elternknopf.gedrueckt { background: #e6ded0; }
+.taste { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border-radius: 16px; background: #e6ded0; font-size: 17px; }
+.taste.an { background: #5f7a61; color: #fff; }
+.taste.rot { background: #a8483a; color: #fff; }
+.taste:disabled { opacity: .4; }
+.taste input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#frage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+.aufgabe { font-size: 34px; min-height: 42px; }
+#ziffern { display: grid; grid-template-columns: repeat(5, 58px); gap: 10px; }
+#ziffern .taste { height: 58px; padding: 0; font-size: 24px; }
+#eltern { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#eltern button { touch-action: pan-y; }
+#eltern > * { max-width: 620px; margin-left: auto; margin-right: auto; }
+#eltern header { display: flex; align-items: center; justify-content: space-between; }
+#eltern h1 { font-size: 26px; }
+#eltern p { font-size: 17px; line-height: 1.4; }
+#eltern .klein { font-size: 15px; color: #6b6155; margin-top: 10px; }
+#hinweis { color: #a8483a; }
+#hinweis:not(:empty) { margin-top: 12px; }
+#status { margin-top: 20px; color: #7a7065; }
+.karte, #abschnitte > details { background: #fff; border-radius: 20px; padding: 16px; margin-top: 12px; }
+summary { font-size: 19px; font-weight: 600; min-height: 32px; line-height: 32px; cursor: pointer; }
+details details { border-top: 1px solid #e6ded0; margin-top: 12px; padding-top: 10px; }
+details details summary { font-size: 17px; font-weight: 400; }
+.tasten { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.teil { border-left: 3px solid #e6ded0; padding-left: 12px; margin-top: 14px; }
+.mitbild { display: flex; gap: 12px; align-items: center; }
+.mini { width: 76px; height: 76px; object-fit: cover; border-radius: 12px; flex: none; }
+.schaltzeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 17px; }
+.namensfeld { width: 100%; height: 48px; margin-top: 12px; padding: 0 12px; border: 1px solid #cfc5b4; border-radius: 12px; background: #fff; color: inherit; font: inherit; font-size: 17px; -webkit-user-select: text; user-select: text; }

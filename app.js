@@ -1,14 +1,4 @@
 'use strict';
-
-// Inhalte. "foto" und "laut" liegen im Ordner media (Quellen: QUELLEN.md).
-// "staerke" gleicht unterschiedlich laute Aufnahmen an.
-const VERSION = 3;
-const TIERE = [
-  { name: 'Hund', foto: 'media/hund.jpg', laut: 'media/hund.mp3', staerke: 0.4 },
-  { name: 'Katze', foto: 'media/katze.jpg', laut: 'media/katze.mp3', staerke: 2 },
-  { name: 'Kuh', foto: 'media/kuh.jpg', laut: 'media/kuh.mp3', staerke: 0.65 },
-];
-
 const $ = (id) => document.getElementById(id);
 
 /* ---------- Tippen ----------
@@ -19,62 +9,140 @@ function beiTippen(el, tun) {
   el.addEventListener('click', (e) => { if (e.detail === 0) tun(); }); // Tastatur, VoiceOver
 }
 for (const art of ['contextmenu', 'selectstart', 'dragstart', 'gesturestart', 'gesturechange', 'dblclick']) {
-  document.addEventListener(art, (e) => e.preventDefault());
+  document.addEventListener(art, (e) => { if (!e.target.closest?.('input')) e.preventDefault(); });
 }
-document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (!e.target.closest('.rollbar') || e.touches.length > 1) e.preventDefault(); // nur der Elternbereich darf rollen
+}, { passive: false });
+
+/* ---------- Eigene Inhalte: nur auf diesem Gerät ----------
+   Fotos, Aufnahmen, Namen und Einstellungen liegen in der Datenbank des Browsers,
+   getrennt von den Programmdateien. Updates ändern daran nichts, und nichts
+   davon wird irgendwohin gesendet.
+   Schlüssel: ton:<art>:<id>, bild:<id>, bild:<id>:an, bild:<id>:aus, familie, einstellungen */
+const eigenes = new Map();
+const datenbank = new Promise((gut, schlecht) => {
+  const a = indexedDB.open('schau-mal-daten', 1);
+  a.onupgradeneeded = () => a.result.createObjectStore('inhalt');
+  a.onsuccess = () => gut(a.result);
+  a.onerror = () => schlecht(a.error);
+});
+async function speicher(modus, tun) {
+  const db = await datenbank;
+  return new Promise((gut, schlecht) => {
+    const t = db.transaction('inhalt', modus);
+    const ergebnis = tun(t.objectStore('inhalt'));
+    t.oncomplete = () => gut(ergebnis);
+    t.onerror = t.onabort = () => schlecht(t.error || new Error('Speicher'));
+  });
+}
+async function allesLaden() {
+  const [namen, werte] = await speicher('readonly', (s) => [s.getAllKeys(), s.getAll()]);
+  vergessen();
+  eigenes.clear();
+  namen.result.forEach((n, i) => eigenes.set(n, werte.result[i]));
+}
+async function sichern(schluessel, wert) {
+  await speicher('readwrite', (s) => s.put(wert, schluessel));
+  vergessen(schluessel);
+  eigenes.set(schluessel, wert);
+  navigator.storage?.persist?.().catch(() => {});
+}
+async function entfernen(...schluessel) {
+  await speicher('readwrite', (s) => schluessel.forEach((n) => s.delete(n)));
+  for (const n of schluessel) { vergessen(n); eigenes.delete(n); }
+}
+const einstellungen = () => {
+  const e = eigenes.get('einstellungen') || {};
+  return { ...STANDARD, ...e, bereiche: { ...STANDARD.bereiche, ...e.bereiche } };
+};
+const familie = () => eigenes.get('familie') || [];
+
+// Fertige Bild-Adressen und Töne zu eigenen Inhalten
+const bildAdressen = new Map();
+const eigeneToene = new Map();
+function vergessen(schluessel) {
+  for (const n of schluessel ? [schluessel] : [...bildAdressen.keys(), ...eigeneToene.keys()]) {
+    if (bildAdressen.has(n)) { URL.revokeObjectURL(bildAdressen.get(n)); bildAdressen.delete(n); }
+    if (eigeneToene.has(n)) { tonVerwerfen(eigeneToene.get(n)); eigeneToene.delete(n); }
+  }
+}
+function foto(d, zustand) {
+  const n = 'bild:' + d.id + (zustand ? ':' + zustand : '');
+  if (!eigenes.has(n)) return (zustand ? d.fotos?.[zustand] : d.foto) || null;
+  if (!bildAdressen.has(n)) bildAdressen.set(n, URL.createObjectURL(new Blob([eigenes.get(n)], { type: 'image/jpeg' })));
+  return bildAdressen.get(n);
+}
+function eigenerTon(art, d) {
+  const n = `ton:${art}:${d.id}`;
+  if (!eigenes.has(n)) return null;
+  if (!eigeneToene.has(n)) eigeneToene.set(n, { wav: eigenes.get(n), staerke: 1 });
+  return eigeneToene.get(n);
+}
+
+const sichtbar = (d) => !einstellungen().aus.includes(d.id);
+function inhalteVon(bereich) {
+  const mitFoto = (l) => l.filter((d) => sichtbar(d) && foto(d));
+  if (bereich === 'familie') return mitFoto(familie());
+  if (bereich === 'tiere') return mitFoto(TIERE);
+  if (bereich === 'dinge' || bereich === 'echt') return mitFoto(DINGE);
+  if (bereich === 'schalter') return SCHALTER.filter((d) => sichtbar(d) && foto(d, 'an') && foto(d, 'aus'));
+  const paare = [mitFoto(TIERE), mitFoto(DINGE)].filter((l) => l.length > 1);
+  return paare.flat();
+}
 
 /* ---------- Ton ----------
-   Laute laufen über fertige Audio-Elemente, die direkt beim Antippen starten.
+   Alles läuft über fertige Audio-Elemente, die direkt beim Antippen starten.
    Das ist auf dem iPhone der zuverlässigste Weg, auch im Stummmodus. */
-const toene = new Map(); // Datei -> Versprechen auf ein fertiges Audio-Element
 let lauf = 0;            // steigt bei jedem Stopp; alte Abläufe erkennen daran ihr Ende
 let spielt = false;
 let aktuell = null;
 let satz = null;
-let tonFehler = '';      // wird klein auf der Startseite angezeigt, hilft beim Testen
+let tonFehler = '';      // steht klein im Elternbereich, hilft beim Testen
 
 // Lautstärke fest einrechnen: iPhones ignorieren die Lautstärke von Audio-Elementen.
-function alsWav(daten, staerke) {
-  const werte = daten.getChannelData(0);
+function alsWav(werte, rate, staerke) {
   const v = new DataView(new ArrayBuffer(44 + werte.length * 2));
   const text = (ort, t) => [...t].forEach((z, i) => v.setUint8(ort + i, z.charCodeAt(0)));
   text(0, 'RIFF'); v.setUint32(4, 36 + werte.length * 2, true); text(8, 'WAVEfmt ');
   v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, daten.sampleRate, true); v.setUint32(28, daten.sampleRate * 2, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
   v.setUint16(32, 2, true); v.setUint16(34, 16, true);
   text(36, 'data'); v.setUint32(40, werte.length * 2, true);
   werte.forEach((w, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, w * staerke)) * 32767, true));
-  return new Blob([v], { type: 'audio/wav' });
+  return v.buffer;
 }
+const entschluesseln = (daten) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(daten);
 
-function tonLaden(tier) {
-  if (!toene.has(tier.laut)) {
-    const v = (async () => {
-      const antwort = await fetch(tier.laut);
-      if (!antwort.ok) throw new Error(tier.laut);
-      const daten = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await antwort.arrayBuffer());
-      const ton = new Audio(URL.createObjectURL(alsWav(daten, tier.staerke)));
-      ton.preload = 'auto';
-      tier.ton = ton;
-      return ton;
-    })();
-    v.catch(() => toene.delete(tier.laut)); // beim nächsten Tippen neu versuchen
-    toene.set(tier.laut, v);
-  }
-  return toene.get(tier.laut);
+// Eine Aufnahme hat entweder eine "datei" (mitgeliefert) oder "wav" (selbst aufgenommen).
+function tonLaden(a) {
+  a.laedt ??= (async () => {
+    let roh = a.wav?.slice(0);
+    if (!roh) {
+      const antwort = await fetch(a.datei);
+      if (!antwort.ok) throw new Error(a.datei);
+      roh = await antwort.arrayBuffer();
+    }
+    const daten = await entschluesseln(roh);
+    const wav = alsWav(daten.getChannelData(0), daten.sampleRate, a.staerke * einstellungen().lautstaerke);
+    const ton = new Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })));
+    ton.preload = 'auto';
+    a.ton = ton;
+    return ton;
+  })();
+  a.laedt.catch(() => { a.laedt = null; }); // beim nächsten Tippen neu versuchen
+  return a.laedt;
 }
-
-function tonVerwerfen(tier) {
-  if (tier.ton) { tier.ton.pause(); URL.revokeObjectURL(tier.ton.src); tier.ton = null; }
-  toene.delete(tier.laut);
-  tonLaden(tier).catch(() => {});
+function tonVerwerfen(a) {
+  if (a.ton) { a.ton.pause(); URL.revokeObjectURL(a.ton.src); }
+  a.ton = a.laedt = null;
 }
+const vorladen = (a) => { if (a) tonLaden(a).catch(() => {}); };
 
 function stopp() {
   lauf++;
   spielt = false;
   if (aktuell) { aktuell.pause(); aktuell = null; }
-  stilleAus();
   if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
 }
 
@@ -84,15 +152,14 @@ async function abspielen(tun) {
   stopp();
   const meiner = lauf;
   spielt = true;
-  // Spätestens nach 9 Sekunden ist Tippen wieder möglich, egal was das iPhone meldet.
-  const notbremse = new Promise((weiter) => setTimeout(weiter, 9000));
+  // Spätestens nach 10 Sekunden ist Tippen wieder möglich, egal was das iPhone meldet.
+  const notbremse = new Promise((weiter) => setTimeout(weiter, 10000));
   try { await Promise.race([tun(() => meiner === lauf), notbremse]); } catch (f) { tonFehler = f.name; } finally {
     if (meiner === lauf) { spielt = false; aktuell = null; }
   }
 }
-
-const lautSpielen = (tier) => abspielen(async (nochAktuell) => {
-  const ton = tier.ton || await tonLaden(tier);
+const aufnahmeSpielen = (a) => abspielen(async (nochAktuell) => {
+  const ton = a.ton || await tonLaden(a);
   if (!nochAktuell()) return;
   aktuell = ton;
   ton.currentTime = 0;
@@ -105,82 +172,199 @@ const lautSpielen = (tier) => abspielen(async (nochAktuell) => {
     await Promise.race([ton.play().then(() => ende), ende]);
     if (steckt) throw new Error('Ton startet nicht');
   } catch (f) {
-    if (nochAktuell()) tonVerwerfen(tier); // das nächste Tippen beginnt mit frischem Ton
+    if (nochAktuell()) { tonVerwerfen(a); vorladen(a); } // nächstes Tippen: frischer Ton
     throw f;
   }
 });
-
-/* Die iPhone-Stimme allein schweigt im Stummmodus. Läuft gleichzeitig eine
-   lautlose Tondatei, behandelt das iPhone beides als Medienton. */
-const stille = new Audio(URL.createObjectURL(alsWav({ sampleRate: 44100, getChannelData: () => new Float32Array(44100) }, 1)));
-stille.loop = true;
-stille.preload = 'auto';
-function tonArt(art) { try { if (navigator.audioSession) navigator.audioSession.type = art; } catch { /* älteres iOS */ } }
-function stilleAn() { tonArt('playback'); stille.play().catch(() => {}); }
-function stilleAus() { if (!stille.paused) stille.pause(); tonArt('auto'); }
-
-const nameSprechen = (tier) => abspielen((nochAktuell) => new Promise((fertig) => {
+// Ersatz, solange es keine eigene Aufnahme gibt. Im Stummmodus bleibt diese Stimme stumm.
+const textSprechen = (text) => abspielen(() => new Promise((fertig) => {
   if (!window.speechSynthesis) return fertig();
-  satz = new SpeechSynthesisUtterance(tier.name);
+  satz = new SpeechSynthesisUtterance(text);
   satz.lang = 'de-DE';
   satz.rate = 0.85;
+  satz.volume = einstellungen().lautstaerke;
   satz.onend = satz.onerror = fertig;
-  setTimeout(fertig, 3000); // falls iOS das Ende nicht meldet
-  stilleAn();
+  setTimeout(fertig, 5000); // falls iOS das Ende nicht meldet
   speechSynthesis.speak(satz);
-}).finally(() => { if (nochAktuell()) stilleAus(); }));
-
-TIERE.forEach((tier) => tonLaden(tier).catch(() => {}));
+}));
+function sagen(art, d) {
+  const a = eigenerTon(art, d);
+  return a ? aufnahmeSpielen(a) : textSprechen(TEXTE[art](d));
+}
 
 /* ---------- Ansichten ---------- */
-let nr = 0;
 let letzterWechsel = -Infinity;
-
+const ruhig = () => performance.now() - letzterWechsel > 500;
 function wechselErlaubt() { // schnelles Mehrfachtippen zählt nur einmal
-  const jetzt = performance.now();
-  if (jetzt - letzterWechsel < 500) return false;
-  letzterWechsel = jetzt;
+  if (!ruhig()) return false;
+  letzterWechsel = performance.now();
   return true;
 }
 function zeigen(id) {
   stopp();
+  letzterWechsel = performance.now();
   for (const a of document.querySelectorAll('.ansicht')) a.hidden = a.id !== id;
 }
-function tierZeigen(neu) {
+function heim() {
+  if (zeit.ende) return endeZeigen();
+  startZeichnen();
+  zeigen('start');
+}
+
+/* Startseite */
+function kachelBild(bereich, liste) {
+  const d = bereich === 'wo' ? liste[1] : bereich === 'echt' ? liste[liste.length - 1] : liste[0];
+  return bereich === 'schalter' ? foto(d, 'an') : foto(d);
+}
+function startZeichnen() {
+  const offen = BEREICHE.map((b) => ({ ...b, liste: inhalteVon(b.id) }))
+    .filter((b) => einstellungen().bereiche[b.id] && b.liste.length);
+  const n = offen.length;
+  const raster = { '--hs': n > 2 ? 2 : 1, '--hz': n > 2 ? Math.ceil(n / 2) : n || 1, '--qs': n > 4 ? 3 : n || 1, '--qz': n > 4 ? 2 : 1 };
+  for (const [k, w] of Object.entries(raster)) $('kacheln').style.setProperty(k, w);
+  $('kacheln').replaceChildren(...offen.map((b) => {
+    const k = document.createElement('button');
+    k.className = 'kachel';
+    const bild = new Image();
+    bild.src = kachelBild(b.id, b.liste);
+    bild.alt = '';
+    const text = document.createElement('span');
+    text.textContent = b.name;
+    k.append(bild, text);
+    beiTippen(k, () => { if (wechselErlaubt()) oeffnen(b.id); });
+    return k;
+  }));
+}
+
+/* Ein großes Bild zum Blättern: Familie, Tiere, Alltagsdinge, An und aus, Jetzt in echt */
+let bereich = '';
+let liste = [];
+let nr = 0;
+const an = new Set(); // eingeschaltete Dinge
+function oeffnen(b) {
+  bereich = b;
+  liste = inhalteVon(b);
+  if (!liste.length) return;
+  an.clear();
+  if (b === 'wo') { zeigen('wo'); neueFrage(); return; }
+  blaettern(0);
+  zeigen('blatt');
+}
+const zustand = (d) => (an.has(d.id) ? 'an' : 'aus');
+function blaettern(neu) {
   stopp();
-  nr = (neu + TIERE.length) % TIERE.length;
-  $('foto').src = TIERE[nr].foto;
-  $('name').textContent = TIERE[nr].name;
-  $('bild').setAttribute('aria-label', 'Laut: ' + TIERE[nr].name);
+  nr = (neu + liste.length) % liste.length;
+  const d = liste[nr];
+  const schalter = bereich === 'schalter';
+  $('foto').src = schalter ? foto(d, zustand(d)) : foto(d);
+  if (schalter) new Image().src = foto(d, an.has(d.id) ? 'aus' : 'an');
+  const text = bereich === 'echt' ? TEXTE.suche(d) : d.name;
+  $('name').textContent = text;
+  $('bild').setAttribute('aria-label', text);
+  for (const k of ['zurueck', 'weiter']) $(k).style.visibility = liste.length > 1 ? '' : 'hidden';
+  vorladen(d.laut);
+  vorladen(d.laute?.an);
+  vorladen(d.laute?.aus);
+  vorladen(eigenerTon(bereich === 'echt' ? 'suche' : 'wort', d));
 }
+function bildGetippt() {
+  const d = liste[nr];
+  if (bereich === 'schalter') {
+    if (!an.delete(d.id)) an.add(d.id);
+    $('foto').src = foto(d, zustand(d));
+    stopp();
+    if (d.laute?.[zustand(d)]) aufnahmeSpielen(d.laute[zustand(d)]);
+  } else if (bereich === 'echt') sagen('suche', d);
+  else if (d.laut) aufnahmeSpielen(d.laut);
+  else sagen('wort', d);
+}
+let letzterSchalter = -Infinity;
+beiTippen($('bild'), () => {
+  if (!ruhig()) return;
+  if (bereich === 'schalter') { // flächiges Tippen soll nicht flackern
+    if (performance.now() - letzterSchalter < 300) return;
+    letzterSchalter = performance.now();
+  }
+  bildGetippt();
+});
+beiTippen($('name'), () => { if (ruhig()) sagen(bereich === 'echt' ? 'suche' : 'wort', liste[nr]); });
+beiTippen($('zurueck'), () => { if (wechselErlaubt()) blaettern(nr - 1); });
+beiTippen($('weiter'), () => { if (wechselErlaubt()) blaettern(nr + 1); });
+for (const h of document.querySelectorAll('.haus')) beiTippen(h, () => { if (wechselErlaubt()) heim(); });
 
-const kachel = document.createElement('button');
-kachel.className = 'kachel';
-const kachelBild = new Image();
-kachelBild.src = TIERE[0].foto;
-kachelBild.alt = '';
-const kachelText = document.createElement('span');
-kachelText.textContent = 'Tiere';
-kachel.append(kachelBild, kachelText);
-$('kacheln').append(kachel);
+/* Wo ist ...? Kein "Falsch": Es wird immer nur benannt, was angetippt wurde. */
+let paar = [];
+let gesucht = null;
+function neueFrage() {
+  stopp();
+  const gruppen = [TIERE, DINGE].map((g) => liste.filter((d) => g.includes(d))).filter((g) => g.length > 1);
+  const gruppe = [...gruppen[Math.floor(Math.random() * gruppen.length)]];
+  const ziehen = (l) => l.splice(Math.floor(Math.random() * l.length), 1)[0];
+  const neue = gruppe.filter((d) => d !== gesucht);
+  gesucht = ziehen(neue);
+  paar = [gesucht, ziehen(gruppe.filter((d) => d !== gesucht))];
+  if (Math.random() < 0.5) paar.reverse();
+  paar.forEach((d, i) => {
+    const k = $('wahl' + i);
+    k.firstElementChild.src = foto(d);
+    k.setAttribute('aria-label', d.name);
+    k.classList.remove('blass');
+    vorladen(eigenerTon('wort', d));
+  });
+  $('fragetext').textContent = TEXTE.frage(gesucht);
+  sagen('frage', gesucht);
+}
+[0, 1].forEach((i) => beiTippen($('wahl' + i), () => {
+  if (!ruhig()) return;
+  stopp();
+  letzterWechsel = performance.now();
+  sagen('wort', paar[i]);
+  if (paar[i] === gesucht) $('wahl' + (1 - i)).classList.add('blass');
+}));
+beiTippen($('fragetext'), () => { if (ruhig()) sagen('frage', gesucht); });
+beiTippen($('naechste'), () => { if (wechselErlaubt()) neueFrage(); });
 
-beiTippen(kachel, () => { if (wechselErlaubt()) { tierZeigen(0); zeigen('tiere'); } });
-beiTippen($('haus'), () => { if (wechselErlaubt()) { zeigen('start'); statusZeigen(); } });
-beiTippen($('zurueck'), () => { if (wechselErlaubt()) tierZeigen(nr - 1); });
-beiTippen($('weiter'), () => { if (wechselErlaubt()) tierZeigen(nr + 1); });
-const ruhig = () => performance.now() - letzterWechsel > 500;
-beiTippen($('bild'), () => { if (ruhig()) lautSpielen(TIERE[nr]); });
-beiTippen($('name'), () => { if (ruhig()) nameSprechen(TIERE[nr]); });
+/* ---------- Zeitlimit und ruhiges Ende ---------- */
+const heute = () => new Date().toDateString();
+let zeit = { tag: heute(), sekunden: 0, ende: false };
+try { zeit = { ...zeit, ...JSON.parse(localStorage.getItem('schau-mal-zeit')) }; } catch { /* erster Start */ }
+if (!zeit.ende && zeit.tag !== heute()) zeit = { tag: heute(), sekunden: 0, ende: false };
+const zeitMerken = () => { try { localStorage.setItem('schau-mal-zeit', JSON.stringify(zeit)); } catch { /* voll */ } };
+function neueRunde() { zeit = { tag: heute(), sekunden: 0, ende: false }; idee = null; zeitMerken(); }
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopp(); });
+let idee = null;
+function endeZeigen() {
+  if (!idee) {
+    const dinge = inhalteVon('echt');
+    idee = dinge[Math.floor(Math.random() * dinge.length)] || { text: IDEEN[Math.floor(Math.random() * IDEEN.length)] };
+  }
+  const bild = idee.id ? foto(idee) : null;
+  $('endbild').hidden = !bild;
+  if (bild) $('endbild').src = bild;
+  $('idee').textContent = idee.text || TEXTE.suche(idee);
+  zeigen('ende');
+}
+beiTippen($('idee'), () => { if (ruhig()) idee.id ? sagen('suche', idee) : textSprechen(idee.text); });
+setInterval(() => {
+  const kindAnsicht = ['start', 'blatt', 'wo'].some((a) => !$(a).hidden);
+  if (!bereit || document.hidden || !kindAnsicht) return;
+  if (!zeit.ende) {
+    zeit.sekunden++;
+    if (zeit.sekunden >= einstellungen().minuten * 60) zeit.ende = true;
+    zeitMerken();
+  }
+  if (zeit.ende && !spielt) endeZeigen(); // laufenden Ton noch ausklingen lassen
+}, 1000);
 
-/* ---------- Offline ---------- */
+/* ---------- Start ---------- */
+let bereit = false;
 let offline = false;
-function statusZeigen() {
-  $('status').textContent = ['Version ' + VERSION, offline && 'Offline bereit', tonFehler && 'Ton: ' + tonFehler].filter(Boolean).join(' · ');
-}
-statusZeigen();
+document.addEventListener('DOMContentLoaded', async () => {
+  try { await allesLaden(); } catch { /* ohne Speicher laufen die mitgelieferten Inhalte */ }
+  bereit = true;
+  heim();
+});
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.ready.then(() => { offline = true; statusZeigen(); });
+  navigator.serviceWorker.ready.then(() => { offline = true; });
 }

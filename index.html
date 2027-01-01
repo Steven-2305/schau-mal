@@ -20,17 +20,43 @@
 <body>
 <main id="start" class="ansicht">
   <div id="kacheln"></div>
-  <p id="status" role="status"></p>
+  <button class="elternknopf">Eltern: 3 Sekunden drücken</button>
 </main>
-<main id="tiere" class="ansicht" hidden>
-  <button id="haus" class="knopf" aria-label="Zur Startseite"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 23 24 8l17 15M12 20v20h24V20"/></svg></button>
-  <button id="zurueck" class="knopf" aria-label="Vorheriges Tier"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 9 15 24l15 15"/></svg></button>
+<main id="blatt" class="ansicht" hidden>
+  <button class="knopf haus" aria-label="Zur Startseite"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 23 24 8l17 15M12 20v20h24V20"/></svg></button>
+  <button id="zurueck" class="knopf" aria-label="Zurück"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 9 15 24l15 15"/></svg></button>
   <div id="mitte">
     <button id="bild"><img id="foto" alt="" draggable="false"></button>
     <button id="name"></button>
   </div>
-  <button id="weiter" class="knopf" aria-label="Nächstes Tier"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m18 9 15 15-15 15"/></svg></button>
+  <button id="weiter" class="knopf" aria-label="Weiter"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m18 9 15 15-15 15"/></svg></button>
 </main>
+<main id="wo" class="ansicht" hidden>
+  <button class="knopf haus" aria-label="Zur Startseite"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 23 24 8l17 15M12 20v20h24V20"/></svg></button>
+  <button id="fragetext"></button>
+  <button id="wahl0" class="wahl"><img alt="" draggable="false"></button>
+  <button id="wahl1" class="wahl"><img alt="" draggable="false"></button>
+  <button id="naechste" class="knopf" aria-label="Nächste Frage"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m18 9 15 15-15 15"/></svg></button>
+</main>
+<main id="ende" class="ansicht" hidden>
+  <h1>Jetzt spielen wir weiter.</h1>
+  <img id="endbild" alt="" draggable="false">
+  <button id="idee"></button>
+  <button class="elternknopf">Eltern: 3 Sekunden drücken</button>
+</main>
+<main id="frage" class="ansicht" hidden>
+  <p class="aufgabe"><span id="aufgabe"></span><span id="antwort"></span></p>
+  <div id="ziffern"></div>
+  <button id="abbrechen" class="taste">Zurück</button>
+</main>
+<main id="eltern" class="ansicht rollbar" hidden>
+  <header><h1>Elternbereich</h1><button id="fertig" class="taste">Fertig</button></header>
+  <p id="hinweis" role="alert"></p>
+  <div id="abschnitte"></div>
+  <p id="status"></p>
+</main>
+<script src="inhalte.js"></script>
 <script src="app.js"></script>
+<script src="eltern.js"></script>
 </body>
 </html>
