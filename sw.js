@@ -2,12 +2,17 @@
 // Bei jeder Änderung an der App die Nummer erhöhen.
 // Betrifft nur Programmdateien, niemals eigene Fotos oder Aufnahmen.
 const VORSILBE = 'schau-mal-';
-const SPEICHER = VORSILBE + '4';
+const SPEICHER = VORSILBE + '5';
 const DATEIEN = [
   './', 'index.html', 'style.css', 'inhalte.js', 'app.js', 'eltern.js', 'manifest.webmanifest',
   'media/icon-180.png', 'media/icon-512.png',
-  'media/hund.jpg', 'media/katze.jpg', 'media/kuh.jpg',
-  'media/hund.mp3', 'media/katze.mp3', 'media/kuh.mp3',
+  'media/hund.jpg', 'media/katze.jpg', 'media/kuh.jpg', 'media/schaf.jpg',
+  'media/pferd.jpg', 'media/ente.jpg', 'media/huhn.jpg', 'media/frosch.jpg',
+  'media/hund.mp3', 'media/katze.mp3', 'media/kuh.mp3', 'media/schaf.m4a',
+  'media/pferd.m4a', 'media/ente.m4a', 'media/huhn.m4a', 'media/frosch.m4a',
+  'media/licht.m4a', 'media/tuer-auf.m4a', 'media/tuer-zu.m4a', 'media/wasser.m4a',
+  'media/farben.png', 'media/farbe-rot.png', 'media/farbe-blau.png', 'media/farbe-gelb.png',
+  'media/farbe-gruen.png', 'media/farbe-orange.png', 'media/farbe-lila.png',
 ];
 
 self.addEventListener('install', (e) => {

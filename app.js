@@ -85,9 +85,11 @@ function inhalteVon(bereich) {
   const mitFoto = (l) => l.filter((d) => sichtbar(d) && foto(d));
   if (bereich === 'familie') return mitFoto(familie());
   if (bereich === 'tiere') return mitFoto(TIERE);
+  if (bereich === 'farben') return mitFoto(FARBEN);
   if (bereich === 'dinge' || bereich === 'echt') return mitFoto(DINGE);
   if (bereich === 'schalter') return SCHALTER.filter((d) => sichtbar(d) && foto(d, 'an') && foto(d, 'aus'));
-  const paare = [mitFoto(TIERE), mitFoto(DINGE)].filter((l) => l.length > 1);
+  const farben = einstellungen().bereiche.farben ? mitFoto(FARBEN) : [];
+  const paare = [mitFoto(TIERE), mitFoto(DINGE), farben].filter((l) => l.length > 1);
   return paare.flat();
 }
 
@@ -213,20 +215,22 @@ function heim() {
 
 /* Startseite */
 function kachelBild(bereich, liste) {
-  const d = bereich === 'wo' ? liste[1] : bereich === 'echt' ? liste[liste.length - 1] : liste[0];
+  const tier = (id) => liste.find((d) => d.id === id) || liste[0];
+  const d = bereich === 'tiere' ? tier('kuh') : bereich === 'wo' ? tier('pferd') : bereich === 'echt' ? liste[liste.length - 1] : liste[0];
   return bereich === 'schalter' ? foto(d, 'an') : foto(d);
 }
 function startZeichnen() {
   const offen = BEREICHE.map((b) => ({ ...b, liste: inhalteVon(b.id) }))
     .filter((b) => einstellungen().bereiche[b.id] && b.liste.length);
   const n = offen.length;
-  const raster = { '--hs': n > 2 ? 2 : 1, '--hz': n > 2 ? Math.ceil(n / 2) : n || 1, '--qs': n > 4 ? 3 : n || 1, '--qz': n > 4 ? 2 : 1 };
+  const raster = { '--hs': n > 2 ? 2 : 1, '--hz': n > 2 ? Math.ceil(n / 2) : n || 1, '--qs': n > 6 ? 4 : n > 4 ? 3 : n || 1, '--qz': n > 4 ? 2 : 1 };
   for (const [k, w] of Object.entries(raster)) $('kacheln').style.setProperty(k, w);
+  $('kacheln').classList.toggle('viele', n > 6);
   $('kacheln').replaceChildren(...offen.map((b) => {
     const k = document.createElement('button');
     k.className = 'kachel';
     const bild = new Image();
-    bild.src = kachelBild(b.id, b.liste);
+    bild.src = b.bild || kachelBild(b.id, b.liste);
     bild.alt = '';
     const text = document.createElement('span');
     text.textContent = b.name;
@@ -297,7 +301,7 @@ let paar = [];
 let gesucht = null;
 function neueFrage() {
   stopp();
-  const gruppen = [TIERE, DINGE].map((g) => liste.filter((d) => g.includes(d))).filter((g) => g.length > 1);
+  const gruppen = [TIERE, DINGE, FARBEN].map((g) => liste.filter((d) => g.includes(d))).filter((g) => g.length > 1);
   const gruppe = [...gruppen[Math.floor(Math.random() * gruppen.length)]];
   const ziehen = (l) => l.splice(Math.floor(Math.random() * l.length), 1)[0];
   const neue = gruppe.filter((d) => d !== gesucht);
@@ -323,6 +327,24 @@ function neueFrage() {
 }));
 beiTippen($('fragetext'), () => { if (ruhig()) sagen('frage', gesucht); });
 beiTippen($('naechste'), () => { if (wechselErlaubt()) neueFrage(); });
+
+/* Wischen: nach links weiter, nach rechts zurück. Ein Wischer zählt nicht als Tippen. */
+function beiWischen(ansicht, weiter, zurueck) {
+  const finger = new Map();
+  ansicht.addEventListener('pointerdown', (e) => finger.set(e.pointerId, [e.clientX, e.clientY]), true);
+  ansicht.addEventListener('pointercancel', (e) => finger.delete(e.pointerId), true);
+  ansicht.addEventListener('pointerup', (e) => {
+    const start = finger.get(e.pointerId);
+    finger.delete(e.pointerId);
+    if (!start) return;
+    const x = e.clientX - start[0];
+    if (Math.abs(x) < 40 || Math.abs(x) < Math.abs(e.clientY - start[1])) return;
+    e.stopPropagation();
+    if (wechselErlaubt()) (x < 0 ? weiter : zurueck)();
+  }, true);
+}
+beiWischen($('blatt'), () => { if (liste.length > 1) blaettern(nr + 1); }, () => { if (liste.length > 1) blaettern(nr - 1); });
+beiWischen($('wo'), () => neueFrage(), () => {}); // hier gibt es kein Zurück
 
 /* ---------- Zeitlimit und ruhiges Ende ---------- */
 const heute = () => new Date().toDateString();

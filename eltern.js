@@ -315,6 +315,7 @@ function elternZeichnen() {
   const tiere = TIERE.map((d) => eintrag(d, fotoZeile('Foto', d), tonZeile('Name: „' + d.name + '“', 'ton:wort:' + d.id), tonZeile('Frage: „' + TEXTE.frage(d) + '“', 'ton:frage:' + d.id)));
   const dinge = DINGE.map((d) => eintrag(d, fotoZeile('Foto', d), tonZeile('Name: „' + d.name + '“', 'ton:wort:' + d.id),
     tonZeile('Frage: „' + TEXTE.frage(d) + '“', 'ton:frage:' + d.id), tonZeile('Jetzt in echt: „' + TEXTE.suche(d) + '“', 'ton:suche:' + d.id)));
+  const farben = FARBEN.map((d) => eintrag(d, fotoZeile('Bild', d), tonZeile('Name: „' + d.name + '“', 'ton:wort:' + d.id), tonZeile('Frage: „' + TEXTE.frage(d) + '“', 'ton:frage:' + d.id)));
   const schalter = SCHALTER.map((d) => eintrag(d, fotoZeile(d.aus, d, 'aus'), fotoZeile(d.an, d, 'an'), tonZeile('Name: „' + d.name + '“', 'ton:wort:' + d.id)));
 
   const sich = el('div', 'tasten');
@@ -331,6 +332,7 @@ function elternZeichnen() {
     abschnitt('bereiche', 'Bereiche ein- und ausschalten', ...bereiche),
     abschnitt('familie', 'Meine Familie', el('p', 'klein', hinweisFoto), ...personen, neu),
     abschnitt('tiere', 'Tiere', ...tiere),
+    abschnitt('farben', 'Farben', el('p', 'klein', 'Die Farben kommen auch bei „Wo ist ...?“ vor, solange der Bereich Farben an ist.'), ...farben),
     abschnitt('dinge', 'Alltagsdinge und Jetzt in echt', el('p', 'klein', 'Am schönsten sind Fotos von euren eigenen Sachen. ' + hinweisFoto), ...dinge),
     abschnitt('schalter', 'An und aus', el('p', 'klein', 'Fotografiert beide Zustände am besten vom selben Platz aus.'), ...schalter),
     abschnitt('zeit', 'Spielzeit und Lautstärke',
