@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 5;
+const VERSION = 6;
 
 // Mitgelieferte Inhalte (Quellen: QUELLEN.md). "staerke" gleicht unterschiedlich laute Aufnahmen an.
 // Einträge ohne "foto" erscheinen erst, wenn Eltern ein eigenes Foto hinzufügen.

@@ -4,7 +4,7 @@ Alle Fotos und Laute stammen von Wikimedia Commons (abgerufen am 01.01.2027).
 Fotos: zugeschnitten, verkleinert, Metadaten entfernt. Die bearbeiteten Fassungen
 stehen unter derselben Lizenz wie das jeweilige Original.
 Laute: MP3-Dateien in der von Wikimedia Commons bereitgestellten Fassung, sonst unverändert;
-M4A-Dateien zugeschnitten, in der Lautstärke angepasst und umgewandelt, Lizenz wie beim Original.
+M4A-Dateien zugeschnitten, in der Lautstärke angepasst und umgewandelt (Schaf zusätzlich verlangsamt), Lizenz wie beim Original.
 
 | Datei | Titel | Urheber | Lizenz |
 |---|---|---|---|
