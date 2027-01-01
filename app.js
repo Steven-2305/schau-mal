@@ -2,7 +2,7 @@
 
 // Inhalte. "foto" und "laut" liegen im Ordner media (Quellen: QUELLEN.md).
 // "staerke" gleicht unterschiedlich laute Aufnahmen an.
-const VERSION = 2;
+const VERSION = 3;
 const TIERE = [
   { name: 'Hund', foto: 'media/hund.jpg', laut: 'media/hund.mp3', staerke: 0.4 },
   { name: 'Katze', foto: 'media/katze.jpg', laut: 'media/katze.mp3', staerke: 2 },
@@ -74,6 +74,7 @@ function stopp() {
   lauf++;
   spielt = false;
   if (aktuell) { aktuell.pause(); aktuell = null; }
+  stilleAus();
   if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
 }
 
@@ -109,15 +110,25 @@ const lautSpielen = (tier) => abspielen(async (nochAktuell) => {
   }
 });
 
-const nameSprechen = (tier) => abspielen(() => new Promise((fertig) => {
+/* Die iPhone-Stimme allein schweigt im Stummmodus. Läuft gleichzeitig eine
+   lautlose Tondatei, behandelt das iPhone beides als Medienton. */
+const stille = new Audio(URL.createObjectURL(alsWav({ sampleRate: 44100, getChannelData: () => new Float32Array(44100) }, 1)));
+stille.loop = true;
+stille.preload = 'auto';
+function tonArt(art) { try { if (navigator.audioSession) navigator.audioSession.type = art; } catch { /* älteres iOS */ } }
+function stilleAn() { tonArt('playback'); stille.play().catch(() => {}); }
+function stilleAus() { if (!stille.paused) stille.pause(); tonArt('auto'); }
+
+const nameSprechen = (tier) => abspielen((nochAktuell) => new Promise((fertig) => {
   if (!window.speechSynthesis) return fertig();
   satz = new SpeechSynthesisUtterance(tier.name);
   satz.lang = 'de-DE';
   satz.rate = 0.85;
   satz.onend = satz.onerror = fertig;
   setTimeout(fertig, 3000); // falls iOS das Ende nicht meldet
+  stilleAn();
   speechSynthesis.speak(satz);
-}));
+}).finally(() => { if (nochAktuell()) stilleAus(); }));
 
 TIERE.forEach((tier) => tonLaden(tier).catch(() => {}));
 
