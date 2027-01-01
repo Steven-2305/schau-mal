@@ -2,7 +2,7 @@
 // Bei jeder Änderung an der App die Nummer erhöhen.
 // Betrifft nur Programmdateien, niemals eigene Fotos oder Aufnahmen.
 const VORSILBE = 'schau-mal-';
-const SPEICHER = VORSILBE + '1';
+const SPEICHER = VORSILBE + '2';
 const DATEIEN = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'media/icon-180.png', 'media/icon-512.png',

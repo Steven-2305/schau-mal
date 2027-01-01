@@ -36,13 +36,15 @@ img { display: block; pointer-events: none; -webkit-user-drag: none; }
 #haus svg { width: 36px; height: 36px; }
 #zurueck { grid-area: zurueck; }
 #weiter { grid-area: weiter; }
-#bild { grid-area: bild; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 0; }
-#foto { max-width: 100%; max-height: calc(100% - 48px); border-radius: 28px; }
-#name { font-size: 30px; line-height: 36px; }
+#mitte { grid-area: bild; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 0; }
+#bild { flex: 0 1 auto; min-height: 0; max-width: 100%; display: flex; justify-content: center; }
+#foto { max-width: 100%; max-height: calc(100vh - 380px); border-radius: 28px; }
+#name { flex: none; min-width: 180px; height: 60px; font-size: 30px; }
 
 @media (orientation: landscape) {
   #tiere {
     grid-template-columns: 112px minmax(0, 1fr) 112px; grid-template-rows: 64px minmax(0, 1fr);
     grid-template-areas: "haus bild ." "zurueck bild weiter";
   }
+  #foto { max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 96px); }
 }
